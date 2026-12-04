@@ -222,6 +222,7 @@ function ntn_core_ajax_reset_tag_igdb() {
 		'_ntn_game_release_precision',
 		'_ntn_game_genres',
 		'_ntn_game_engine',
+		'_ntn_game_franchise',
 		'_ntn_game_developer',
 		'_ntn_game_publisher',
 		'_ntn_game_video',
@@ -236,6 +237,290 @@ function ntn_core_ajax_reset_tag_igdb() {
 	}
 
 	wp_send_json_success( 'Scollegato' );
+}
+
+/**
+ * Campi IGDB richiesti per il controllo modifiche e la risincronizzazione (v4.36.1).
+ * Include tutti i dati effettivamente catturati e mostrati dal tema (franchise e collection inclusi).
+ *
+ * @return string Clausola Apicalypse `fields ...;`.
+ */
+function ntn_core_igdb_sync_fields() {
+	return 'fields id, updated_at, checksum, name, url, cover.url, first_release_date, release_dates.date, release_dates.human, platforms.name, involved_companies.company.name, involved_companies.developer, involved_companies.publisher, genres.name, game_engines.name, franchises.name, collections.name, videos.video_id, screenshots.image_id;';
+}
+
+/**
+ * Etichette italiane dei metadati IGDB confrontati dal controllo selettivo (v4.36.1).
+ *
+ * @return array<string, string> Mappa meta_key => etichetta leggibile.
+ */
+function ntn_core_igdb_tracked_field_labels() {
+	return array(
+		'_ntn_game_title'             => 'Titolo',
+		'_ntn_game_cover'             => 'Copertina',
+		'_ntn_game_release'           => 'Data di uscita',
+		'_ntn_game_release_precision' => 'Precisione data',
+		'_ntn_game_developer'         => 'Sviluppatore',
+		'_ntn_game_publisher'         => 'Editore',
+		'_ntn_game_platforms'         => 'Piattaforme',
+		'_ntn_game_genres'            => 'Generi',
+		'_ntn_game_engine'            => 'Motore grafico',
+		'_ntn_game_franchise'         => 'Franchise',
+		'_ntn_game_video'             => 'Trailer',
+		'_ntn_game_screenshots'       => 'Screenshot',
+		'_ntn_game_url'               => 'Link IGDB',
+	);
+}
+
+/**
+ * Estrae da un record IGDB i metadati pronti per il salvataggio su tag e CPT videogioco (v4.36.1).
+ *
+ * @param array $game Gioco restituito dall'API IGDB.
+ * @return array<string, string> Mappa meta_key => valore pronto per il DB.
+ */
+function ntn_core_igdb_extract_term_payload( array $game ) {
+	if ( function_exists( 'ntn_igdb_parse_game_data' ) ) {
+		$parsed    = ntn_igdb_parse_game_data( $game );
+		$cover_url = isset( $parsed['cover'] ) ? (string) $parsed['cover'] : '';
+		if ( '' !== $cover_url && function_exists( 'ntn_normalize_game_cover_url' ) ) {
+			$cover_url = ntn_normalize_game_cover_url( $cover_url );
+		}
+		return array(
+			'_ntn_game_title'             => isset( $parsed['title'] ) ? (string) $parsed['title'] : '',
+			'_ntn_game_cover'             => $cover_url,
+			'_ntn_game_release'           => isset( $parsed['release'] ) ? (string) $parsed['release'] : '',
+			'_ntn_game_release_precision' => isset( $parsed['release_precision'] ) ? (string) $parsed['release_precision'] : '',
+			'_ntn_game_developer'         => isset( $parsed['developer'] ) ? (string) $parsed['developer'] : '',
+			'_ntn_game_publisher'         => isset( $parsed['publisher'] ) ? (string) $parsed['publisher'] : '',
+			'_ntn_game_platforms'         => isset( $parsed['platforms'] ) ? (string) $parsed['platforms'] : '',
+			'_ntn_game_genres'            => isset( $parsed['genres'] ) ? (string) $parsed['genres'] : '',
+			'_ntn_game_engine'            => isset( $parsed['engine'] ) ? (string) $parsed['engine'] : '',
+			'_ntn_game_franchise'         => isset( $parsed['franchise'] ) ? (string) $parsed['franchise'] : '',
+			'_ntn_game_video'             => isset( $parsed['video'] ) ? (string) $parsed['video'] : '',
+			'_ntn_game_screenshots'       => isset( $parsed['screenshots'] ) ? (string) $parsed['screenshots'] : '',
+			'_ntn_game_url'               => isset( $parsed['url'] ) ? (string) $parsed['url'] : '',
+		);
+	}
+
+	$developers = array();
+	$publishers = array();
+	if ( isset( $game['involved_companies'] ) && is_array( $game['involved_companies'] ) ) {
+		foreach ( $game['involved_companies'] as $company ) {
+			if ( ! empty( $company['developer'] ) && ! empty( $company['company']['name'] ) ) {
+				$developers[] = sanitize_text_field( $company['company']['name'] );
+			}
+			if ( ! empty( $company['publisher'] ) && ! empty( $company['company']['name'] ) ) {
+				$publishers[] = sanitize_text_field( $company['company']['name'] );
+			}
+		}
+	}
+
+	$platforms = array();
+	if ( isset( $game['platforms'] ) && is_array( $game['platforms'] ) ) {
+		foreach ( $game['platforms'] as $platform ) {
+			if ( ! empty( $platform['name'] ) ) {
+				$platforms[] = sanitize_text_field( $platform['name'] );
+			}
+		}
+	}
+
+	$genres = array();
+	if ( isset( $game['genres'] ) && is_array( $game['genres'] ) ) {
+		foreach ( $game['genres'] as $genre ) {
+			if ( ! empty( $genre['name'] ) ) {
+				$genres[] = sanitize_text_field( $genre['name'] );
+			}
+		}
+	}
+
+	$engines = array();
+	if ( isset( $game['game_engines'] ) && is_array( $game['game_engines'] ) ) {
+		foreach ( $game['game_engines'] as $engine ) {
+			if ( ! empty( $engine['name'] ) ) {
+				$engines[] = sanitize_text_field( $engine['name'] );
+			}
+		}
+	}
+
+	$franchises = array();
+	if ( isset( $game['franchises'] ) && is_array( $game['franchises'] ) ) {
+		foreach ( $game['franchises'] as $franchise ) {
+			if ( ! empty( $franchise['name'] ) ) {
+				$franchises[] = sanitize_text_field( $franchise['name'] );
+			}
+		}
+	}
+	if ( isset( $game['collections'] ) && is_array( $game['collections'] ) ) {
+		foreach ( $game['collections'] as $collection ) {
+			if ( ! empty( $collection['name'] ) ) {
+				$franchises[] = sanitize_text_field( $collection['name'] );
+			}
+		}
+	}
+	$franchises = array_values( array_unique( array_filter( $franchises ) ) );
+
+	$cover_url = '';
+	if ( isset( $game['cover']['url'] ) ) {
+		$raw_cover = $game['cover']['url'];
+		$cover_url = function_exists( 'ntn_normalize_game_cover_url' ) ? ntn_normalize_game_cover_url( $raw_cover ) : str_replace( 't_thumb', 't_1080p', esc_url_raw( $raw_cover ) );
+	}
+
+	$release           = isset( $game['first_release_date'] ) ? date( 'Y-m-d', $game['first_release_date'] ) : '';
+	$release_precision = function_exists( 'ntn_igdb_release_precision' ) ? ntn_igdb_release_precision( $game ) : '';
+
+	$video_id = '';
+	if ( isset( $game['videos'] ) && is_array( $game['videos'] ) && ! empty( $game['videos'][0]['video_id'] ) ) {
+		$video_id = sanitize_text_field( $game['videos'][0]['video_id'] );
+	}
+
+	$screenshots = array();
+	if ( isset( $game['screenshots'] ) && is_array( $game['screenshots'] ) ) {
+		foreach ( array_slice( $game['screenshots'], 0, 4 ) as $scr ) {
+			if ( ! empty( $scr['image_id'] ) ) {
+				$screenshots[] = sanitize_text_field( $scr['image_id'] );
+			}
+		}
+	}
+
+	return array(
+		'_ntn_game_title'             => isset( $game['name'] ) ? sanitize_text_field( $game['name'] ) : '',
+		'_ntn_game_cover'             => $cover_url,
+		'_ntn_game_release'           => $release,
+		'_ntn_game_release_precision' => $release_precision,
+		'_ntn_game_developer'         => implode( ', ', $developers ),
+		'_ntn_game_publisher'         => implode( ', ', $publishers ),
+		'_ntn_game_platforms'         => implode( ', ', $platforms ),
+		'_ntn_game_genres'            => implode( ', ', $genres ),
+		'_ntn_game_engine'            => implode( ', ', $engines ),
+		'_ntn_game_franchise'         => implode( ', ', $franchises ),
+		'_ntn_game_video'             => $video_id,
+		'_ntn_game_screenshots'       => implode( ',', $screenshots ),
+		'_ntn_game_url'               => isset( $game['url'] ) ? esc_url_raw( $game['url'] ) : '',
+	);
+}
+
+/**
+ * Normalizza un campo IGDB per il confronto prima/dopo senza falsi positivi (v4.36.1).
+ * Per gli elenchi (piattaforme, generi, sviluppatori, editori, motori, franchise) ignora i soli
+ * cambi di ordine restituiti da IGDB; per la copertina confronta l'URL canonico normalizzato.
+ *
+ * @param string $key   Chiave meta `_ntn_game_*`.
+ * @param mixed  $value Valore salvato o ricevuto da IGDB.
+ * @return string
+ */
+function ntn_core_igdb_normalize_compare_value( $key, $value ) {
+	$str = is_array( $value ) ? implode( ', ', array_map( 'strval', $value ) ) : ( is_scalar( $value ) ? (string) $value : '' );
+	$str = trim( $str );
+
+	if ( '_ntn_game_cover' === $key && '' !== $str ) {
+		if ( function_exists( 'ntn_normalize_game_cover_url' ) ) {
+			$str = (string) ntn_normalize_game_cover_url( $str );
+		} else {
+			if ( 0 === strpos( $str, '//' ) ) {
+				$str = 'https:' . $str;
+			}
+			$str = (string) preg_replace( '/\/t_[a-z0-9_]+\//', '/t_1080p/', $str );
+		}
+		return trim( $str );
+	}
+
+	$unordered_list_keys = array(
+		'_ntn_game_developer',
+		'_ntn_game_publisher',
+		'_ntn_game_platforms',
+		'_ntn_game_genres',
+		'_ntn_game_engine',
+		'_ntn_game_franchise',
+	);
+	if ( in_array( $key, $unordered_list_keys, true ) ) {
+		if ( '' === $str ) {
+			return '';
+		}
+		$parts = array_values( array_unique( array_filter( array_map( 'trim', explode( ',', $str ) ), static function ( $item ) {
+			return '' !== $item;
+		} ) ) );
+		natcasesort( $parts );
+		return implode( ', ', array_values( $parts ) );
+	}
+
+	if ( '_ntn_game_screenshots' === $key && '' !== $str ) {
+		$parts = array_values( array_filter( array_map( 'trim', explode( ',', $str ) ), static function ( $item ) {
+			return '' !== $item;
+		} ) );
+		return implode( ',', $parts );
+	}
+
+	return $str;
+}
+
+/**
+ * Confronta i metadati salvati su un tag con i dati correnti di IGDB e restituisce i campi cambiati (v4.36.1).
+ *
+ * @param int   $tag_id ID del tag WordPress.
+ * @param array $game   Record del gioco restituito da IGDB (con tutti i campi di ntn_core_igdb_sync_fields()).
+ * @return array<string, string> Mappa meta_key => etichetta italiana per i soli campi effettivamente diversi.
+ */
+function ntn_core_igdb_diff_tag_fields( $tag_id, array $game ) {
+	$tag_id  = (int) $tag_id;
+	$payload = ntn_core_igdb_extract_term_payload( $game );
+	$labels  = ntn_core_igdb_tracked_field_labels();
+	$changed = array();
+
+	foreach ( $labels as $meta_key => $label ) {
+		$saved_val    = get_term_meta( $tag_id, $meta_key, true );
+		$incoming_val = isset( $payload[ $meta_key ] ) ? $payload[ $meta_key ] : '';
+		if ( ntn_core_igdb_normalize_compare_value( $meta_key, $saved_val ) !== ntn_core_igdb_normalize_compare_value( $meta_key, $incoming_val ) ) {
+			$changed[ $meta_key ] = $label;
+		}
+	}
+
+	return $changed;
+}
+
+/**
+ * Sincronizza le tassonomie del CPT videogioco (anno, motore, franchise, sviluppatore, editore) (v4.36.1).
+ *
+ * @param int                   $post_id ID del CPT videogioco.
+ * @param array<string, string> $payload Mappa meta_key => valore da ntn_core_igdb_extract_term_payload().
+ */
+function ntn_core_igdb_sync_videogioco_taxonomies( $post_id, array $payload ) {
+	$post_id = (int) $post_id;
+	if ( $post_id <= 0 ) {
+		return;
+	}
+
+	$release = isset( $payload['_ntn_game_release'] ) ? trim( (string) $payload['_ntn_game_release'] ) : '';
+	if ( '' !== $release && taxonomy_exists( 'game_year' ) ) {
+		$year = substr( $release, 0, 4 );
+		if ( '' !== $year && is_numeric( $year ) ) {
+			if ( ! term_exists( $year, 'game_year' ) ) {
+				wp_insert_term( $year, 'game_year' );
+			}
+			wp_set_object_terms( $post_id, $year, 'game_year', false );
+		}
+	}
+
+	$tax_map = array(
+		'_ntn_game_engine'    => 'game_engine',
+		'_ntn_game_franchise' => 'game_franchise',
+		'_ntn_game_developer' => 'game_developer',
+		'_ntn_game_publisher' => 'game_publisher',
+	);
+	foreach ( $tax_map as $meta_key => $taxonomy ) {
+		if ( empty( $payload[ $meta_key ] ) || ! taxonomy_exists( $taxonomy ) ) {
+			continue;
+		}
+		$items = array_values( array_unique( array_filter( array_map( 'trim', explode( ',', (string) $payload[ $meta_key ] ) ) ) ) );
+		if ( empty( $items ) ) {
+			continue;
+		}
+		foreach ( $items as $term_name ) {
+			if ( ! term_exists( $term_name, $taxonomy ) ) {
+				wp_insert_term( $term_name, $taxonomy );
+			}
+		}
+		wp_set_object_terms( $post_id, $items, $taxonomy, false );
+	}
 }
 
 /**
@@ -255,8 +540,8 @@ function ntn_core_ajax_update_single_tag_igdb() {
 		wp_send_json_error( 'Dati mancanti' );
 	}
 
-	// v4.34.0: anche updated_at e checksum, per l'azione "Aggiorna solo i collegamenti con modifiche".
-	$apicalypse = 'fields id, updated_at, checksum, name, url, cover.url, first_release_date, release_dates.date, release_dates.human, platforms.name, involved_companies.company.name, involved_companies.developer, involved_companies.publisher, genres.name, game_engines.name, videos.video_id, screenshots.image_id; where id = ' . $igdb_id . '; limit 1;';
+	// v4.36.1: query condivisa completa (include anche franchises e collections).
+	$apicalypse = ntn_core_igdb_sync_fields() . ' where id = ' . $igdb_id . '; limit 1;';
 
 	$data = ntn_core_igdb_request( $apicalypse );
 	if ( is_wp_error( $data ) ) {
@@ -266,86 +551,18 @@ function ntn_core_ajax_update_single_tag_igdb() {
 		wp_send_json_error( 'Gioco non trovato su IGDB' );
 	}
 
-	$game = $data[0];
-
-	// Extract Developers and Publishers
-	$developers = array();
-	$publishers = array();
-	if ( isset( $game['involved_companies'] ) && is_array( $game['involved_companies'] ) ) {
-		foreach ( $game['involved_companies'] as $company ) {
-			if ( ! empty( $company['developer'] ) && ! empty( $company['company']['name'] ) ) {
-				$developers[] = sanitize_text_field( $company['company']['name'] );
-			}
-			if ( ! empty( $company['publisher'] ) && ! empty( $company['company']['name'] ) ) {
-				$publishers[] = sanitize_text_field( $company['company']['name'] );
-			}
-		}
-	}
-
-	$platforms = array();
-	if ( isset( $game['platforms'] ) && is_array( $game['platforms'] ) ) {
-		foreach ( $game['platforms'] as $platform ) {
-			$platforms[] = sanitize_text_field( $platform['name'] );
-		}
-	}
-
-	$genres = array();
-	if ( isset( $game['genres'] ) && is_array( $game['genres'] ) ) {
-		foreach ( $game['genres'] as $genre ) {
-			$genres[] = sanitize_text_field( $genre['name'] );
-		}
-	}
-
-	$engines = array();
-	if ( isset( $game['game_engines'] ) && is_array( $game['game_engines'] ) ) {
-		foreach ( $game['game_engines'] as $engine ) {
-			if ( ! empty( $engine['name'] ) ) {
-				$engines[] = sanitize_text_field( $engine['name'] );
-			}
-		}
-	}
-
-	$cover_url = '';
-	if ( isset( $game['cover']['url'] ) ) {
-		$raw_cover = $game['cover']['url'];
-		$cover_url = function_exists( 'ntn_normalize_game_cover_url' ) ? ntn_normalize_game_cover_url( $raw_cover ) : str_replace( 't_thumb', 't_1080p', esc_url_raw( $raw_cover ) );
-	}
-
-	$release = isset( $game['first_release_date'] ) ? date( 'Y-m-d', $game['first_release_date'] ) : '';
-	// v3.19.1: quanto è precisa la data (giorno, mese, trimestre, anno), vedi ajax-igdb.php
-	$release_precision = function_exists( 'ntn_igdb_release_precision' ) ? ntn_igdb_release_precision( $game ) : '';
-
-	$video_id = '';
-	if ( isset( $game['videos'] ) && is_array( $game['videos'] ) && ! empty( $game['videos'] ) ) {
-		$video_id = sanitize_text_field( $game['videos'][0]['video_id'] );
-	}
-
-	$screenshots = array();
-	if ( isset( $game['screenshots'] ) && is_array( $game['screenshots'] ) ) {
-		foreach ( array_slice( $game['screenshots'], 0, 4 ) as $scr ) {
-			if ( ! empty( $scr['image_id'] ) ) {
-				$screenshots[] = sanitize_text_field( $scr['image_id'] );
-			}
-		}
-	}
+	$game    = $data[0];
+	$payload = ntn_core_igdb_extract_term_payload( $game );
 
 	update_term_meta( $tag_id, '_ntn_igdb_game_id', $game['id'] );
-	update_term_meta( $tag_id, '_ntn_game_title', sanitize_text_field( $game['name'] ) );
-	update_term_meta( $tag_id, '_ntn_game_cover', $cover_url );
-	update_term_meta( $tag_id, '_ntn_game_release', $release );
-	update_term_meta( $tag_id, '_ntn_game_release_precision', $release_precision );
-	update_term_meta( $tag_id, '_ntn_game_developer', implode( ', ', $developers ) );
-	update_term_meta( $tag_id, '_ntn_game_publisher', implode( ', ', $publishers ) );
-	update_term_meta( $tag_id, '_ntn_game_platforms', implode( ', ', $platforms ) );
-	update_term_meta( $tag_id, '_ntn_game_genres', implode( ', ', $genres ) );
-	update_term_meta( $tag_id, '_ntn_game_engine', implode( ', ', $engines ) );
-	update_term_meta( $tag_id, '_ntn_game_video', $video_id );
-	update_term_meta( $tag_id, '_ntn_game_screenshots', implode( ',', $screenshots ) );
+	foreach ( $payload as $meta_key => $meta_value ) {
+		if ( '_ntn_game_url' === $meta_key && '' === $meta_value ) {
+			continue;
+		}
+		update_term_meta( $tag_id, $meta_key, $meta_value );
+	}
 	update_term_meta( $tag_id, '_ntn_igdb_last_sync', time() );
 	ntn_core_igdb_save_fingerprint( $tag_id, $game );
-	if ( isset( $game['url'] ) ) {
-		update_term_meta( $tag_id, '_ntn_game_url', esc_url_raw( $game['url'] ) );
-	}
 
 	// Sincronizza anche con il CPT videogioco corrispondente se esiste
 	$tag = get_term( $tag_id, 'post_tag' );
@@ -358,26 +575,29 @@ function ntn_core_ajax_update_single_tag_igdb() {
 				'numberposts' => 1,
 			)
 		);
+		if ( empty( $cpt_post ) && ! empty( $game['id'] ) ) {
+			$cpt_post = get_posts(
+				array(
+					'post_type'   => 'videogioco',
+					'post_status' => 'any',
+					'numberposts' => 1,
+					'meta_key'    => '_ntn_igdb_game_id',
+					'meta_value'  => (string) (int) $game['id'],
+				)
+			);
+		}
 		if ( ! empty( $cpt_post ) ) {
 			$post_id      = $cpt_post[0]->ID;
-			$new_title    = sanitize_text_field( $game['name'] );
+			$new_title    = $payload['_ntn_game_title'];
 			$old_snapshot = function_exists( 'ntn_core_igdb_videogioco_snapshot' ) ? ntn_core_igdb_videogioco_snapshot( $post_id ) : null;
 			update_post_meta( $post_id, '_ntn_igdb_game_id', $game['id'] );
-			update_post_meta( $post_id, '_ntn_game_title', $new_title );
-			update_post_meta( $post_id, '_ntn_game_cover', $cover_url );
-			update_post_meta( $post_id, '_ntn_game_release', $release );
-			update_post_meta( $post_id, '_ntn_game_release_precision', $release_precision );
-			update_post_meta( $post_id, '_ntn_game_developer', implode( ', ', $developers ) );
-			update_post_meta( $post_id, '_ntn_game_publisher', implode( ', ', $publishers ) );
-			update_post_meta( $post_id, '_ntn_game_platforms', implode( ', ', $platforms ) );
-			update_post_meta( $post_id, '_ntn_game_genres', implode( ', ', $genres ) );
-			update_post_meta( $post_id, '_ntn_game_engine', implode( ', ', $engines ) );
-			update_post_meta( $post_id, '_ntn_game_video', $video_id );
-			update_post_meta( $post_id, '_ntn_game_screenshots', implode( ',', $screenshots ) );
-			update_post_meta( $post_id, '_ntn_igdb_last_sync', time() );
-			if ( isset( $game['url'] ) ) {
-				update_post_meta( $post_id, '_ntn_game_url', esc_url_raw( $game['url'] ) );
+			foreach ( $payload as $meta_key => $meta_value ) {
+				if ( '_ntn_game_url' === $meta_key && '' === $meta_value ) {
+					continue;
+				}
+				update_post_meta( $post_id, $meta_key, $meta_value );
 			}
+			update_post_meta( $post_id, '_ntn_igdb_last_sync', time() );
 			if ( is_array( $old_snapshot ) && function_exists( 'ntn_core_igdb_maybe_update_videogioco_post' ) ) {
 				ntn_core_igdb_maybe_update_videogioco_post( $post_id, $new_title, $old_snapshot );
 			} elseif ( $old_snapshot === null ) {
@@ -388,14 +608,7 @@ function ntn_core_ajax_update_single_tag_igdb() {
 					)
 				);
 			}
-			if ( ! empty( $engines ) && taxonomy_exists( 'game_engine' ) ) {
-				foreach ( $engines as $eng_name ) {
-					if ( ! term_exists( $eng_name, 'game_engine' ) ) {
-						wp_insert_term( $eng_name, 'game_engine' );
-					}
-				}
-				wp_set_object_terms( $post_id, $engines, 'game_engine', false );
-			}
+			ntn_core_igdb_sync_videogioco_taxonomies( $post_id, $payload );
 		}
 	}
 
@@ -423,11 +636,13 @@ function ntn_core_ajax_unlink_all_tags_igdb() {
 		'_ntn_game_release_precision',
 		'_ntn_game_genres',
 		'_ntn_game_engine',
+		'_ntn_game_franchise',
 		'_ntn_game_developer',
 		'_ntn_game_publisher',
 		'_ntn_game_video',
 		'_ntn_game_screenshots',
 		'_ntn_game_url',
+		'_ntn_core_igdb_fingerprint',
 	);
 
 	foreach ( $keys as $key ) {
@@ -643,12 +858,11 @@ function ntn_core_igdb_save_fingerprint( $tag_id, $game ) {
 }
 
 /**
- * v4.34.0: trova i tag collegati il cui gioco è cambiato su IGDB dall'ultima sincronizzazione.
- * Interroga IGDB a blocchi di 500 (solo id, updated_at, checksum) e non scarica né modifica i dati del gioco.
- *
- * Criterio: se il tag ha un'impronta salvata per lo stesso gioco, è cambiato quando checksum (o, in mancanza,
- * updated_at) è diverso. Se non c'è impronta (tag sincronizzati prima della 4.34.0), è cambiato quando updated_at
- * su IGDB è più recente dell'ultima sincronizzazione; se non lo è, si salva l'impronta attuale come base.
+ * v4.36.1: trova i tag collegati i cui dati usati dal sito sono davvero cambiati su IGDB.
+ * Interroga IGDB a blocchi di 200 con i soli campi catturati dal tema (titolo, copertina, uscita,
+ * sviluppatori, editori, piattaforme, generi, motore grafico, franchise, trailer, screenshot, URL)
+ * e li confronta con i metadati salvati sul tag, evitando i falsi positivi di updated_at/checksum.
+ * Usato sia dal pulsante "Aggiorna solo i collegamenti con modifiche" sia dal bollino "■ Nuovo" in tabella.
  */
 add_action( 'wp_ajax_ntn_core_igdb_changed_tags', 'ntn_core_ajax_igdb_changed_tags' );
 function ntn_core_ajax_igdb_changed_tags() {
@@ -686,9 +900,13 @@ function ntn_core_ajax_igdb_changed_tags() {
 	$changed   = array();
 	$checked   = 0;
 	$not_found = 0;
+	$chunks    = array_chunk( array_keys( $by_game ), 200 );
 
-	foreach ( array_chunk( array_keys( $by_game ), 500 ) as $chunk ) {
-		$data = ntn_core_igdb_request( 'fields id, updated_at, checksum; where id = (' . implode( ',', array_map( 'intval', $chunk ) ) . '); limit 500;' );
+	foreach ( $chunks as $chunk_index => $chunk ) {
+		if ( $chunk_index > 0 ) {
+			usleep( 260000 ); // Rispetta il limite di 4 richieste/secondo di IGDB.
+		}
+		$data = ntn_core_igdb_request( ntn_core_igdb_sync_fields() . ' where id = (' . implode( ',', array_map( 'intval', $chunk ) ) . '); limit 200;' );
 		if ( is_wp_error( $data ) ) {
 			wp_send_json_error( 'ntn_igdb_credentials' === $data->get_error_code() ? 'Credenziali IGDB mancanti o errate' : $data->get_error_message() );
 		}
@@ -706,33 +924,17 @@ function ntn_core_ajax_igdb_changed_tags() {
 				$not_found += count( $by_game[ $igdb_id ] );
 				continue;
 			}
-			$game       = $remote[ $igdb_id ];
-			$updated_at = isset( $game['updated_at'] ) ? (int) $game['updated_at'] : 0;
-			$checksum   = isset( $game['checksum'] ) ? (string) $game['checksum'] : '';
+			$game = $remote[ $igdb_id ];
 
 			foreach ( $by_game[ $igdb_id ] as $term ) {
 				++$checked;
-				$print = get_term_meta( $term->term_id, '_ntn_core_igdb_fingerprint', true );
-
-				if ( is_array( $print ) && isset( $print['id'] ) && (int) $print['id'] === $igdb_id ) {
-					if ( '' !== $checksum && ! empty( $print['checksum'] ) ) {
-						$is_changed = ( (string) $print['checksum'] !== $checksum );
-					} else {
-						$is_changed = ( (int) ( $print['updated_at'] ?? 0 ) !== $updated_at );
-					}
-				} else {
-					$last_sync  = (int) get_term_meta( $term->term_id, '_ntn_igdb_last_sync', true );
-					$is_changed = ( 0 === $last_sync || $updated_at > $last_sync );
-					if ( ! $is_changed ) {
-						ntn_core_igdb_save_fingerprint( $term->term_id, $game );
-					}
-				}
-
-				if ( $is_changed ) {
+				$diff = ntn_core_igdb_diff_tag_fields( $term->term_id, $game );
+				if ( ! empty( $diff ) ) {
 					$changed[] = array(
 						'tag_id'  => (int) $term->term_id,
 						'igdb_id' => $igdb_id,
 						'name'    => $term->name,
+						'fields'  => array_values( $diff ),
 					);
 				}
 			}

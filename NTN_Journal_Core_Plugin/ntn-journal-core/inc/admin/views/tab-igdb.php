@@ -146,7 +146,7 @@ endif;
 		<div style="margin-top: 15px;">
 			<button id="ntn-core-update-changed-tags" class="button button-primary">Aggiorna solo i collegamenti con modifiche</button>
 			<span id="ntn-core-update-changed-status" role="status" style="margin-left: 10px; font-weight: bold;"></span>
-			<p class="description" style="margin: 6px 0 0;">Chiede a IGDB quali giochi collegati sono cambiati dall'ultima sincronizzazione e risincronizza solo quei tag.</p>
+			<p class="description" style="margin: 6px 0 0;">Confronta con IGDB i dati usati dal sito (titolo, copertina, data di uscita, piattaforme, sviluppatori, editori, generi, motore grafico, franchise, trailer e screenshot) e risincronizza solo i tag con modifiche reali.</p>
 		</div>
 	</div>
 

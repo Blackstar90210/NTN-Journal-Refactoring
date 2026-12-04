@@ -1655,24 +1655,24 @@ echo "\n--- 24. SEMVER SIMULTANEOUS 4-HEADER SYNCHRONIZATION ---\n";
 $parent_css = file_get_contents( ABSPATH . 'NTN_Journal_Theme_Reloaded/ntn-journal/style.css' );
 preg_match( '/Version:\s*([0-9\.]+)/', $parent_css, $m_parent );
 $parent_ver = isset( $m_parent[1] ) ? trim( $m_parent[1] ) : '';
-assert_test( $parent_ver === '4.36.0', "24.1: Parent Theme style.css declares Version: 4.36.0(found: {$parent_ver})" );
+assert_test( $parent_ver === '4.36.1', "24.1: Parent Theme style.css declares Version: 4.36.1 (found: {$parent_ver})" );
 
 $child_css = file_get_contents( ABSPATH . 'NTN_Journal_Theme_Reloaded/ntn-journal-reloaded/style.css' );
 preg_match( '/Version:\s*([0-9\.]+)/', $child_css, $m_child );
 $child_ver = isset( $m_child[1] ) ? trim( $m_child[1] ) : '';
-assert_test( $child_ver === '4.36.0', "24.2: Child Theme style.css declares Version: 4.36.0(found: {$child_ver})" );
+assert_test( $child_ver === '4.36.1', "24.2: Child Theme style.css declares Version: 4.36.1 (found: {$child_ver})" );
 
 $core_php = file_get_contents( ABSPATH . 'NTN_Journal_Core_Plugin/ntn-journal-core/ntn-journal-core.php' );
 preg_match( '/\*\s*Version:\s*([0-9\.]+)/', $core_php, $m_core_hdr );
 $core_hdr_ver = isset( $m_core_hdr[1] ) ? trim( $m_core_hdr[1] ) : '';
-assert_test( $core_hdr_ver === '4.36.0', "24.3: Core Plugin header declares Version: 4.36.0(found: {$core_hdr_ver})" );
+assert_test( $core_hdr_ver === '4.36.1', "24.3: Core Plugin header declares Version: 4.36.1 (found: {$core_hdr_ver})" );
 
 preg_match( "/define\(\s*'NTN_JOURNAL_CORE_VERSION',\s*'([^']+)'\s*\);/", $core_php, $m_core_const );
 $core_const_ver = isset( $m_core_const[1] ) ? trim( $m_core_const[1] ) : '';
-assert_test( $core_const_ver === '4.36.0', "24.4: Core Plugin NTN_JOURNAL_CORE_VERSION constant equals 4.36.0(found: {$core_const_ver})" );
+assert_test( $core_const_ver === '4.36.1', "24.4: Core Plugin NTN_JOURNAL_CORE_VERSION constant equals 4.36.1 (found: {$core_const_ver})" );
 
 assert_test(
-	$parent_ver === '4.36.0' && $child_ver === '4.36.0' && $core_hdr_ver === '4.36.0' && $core_const_ver === '4.36.0',
+	$parent_ver === '4.36.1' && $child_ver === '4.36.1' && $core_hdr_ver === '4.36.1' && $core_const_ver === '4.36.1',
 	'24.5: All 4 version headers are 100% synchronized and atomic according to Rule 2 of GEMINI.md'
 );
 
@@ -1900,7 +1900,7 @@ $parent_style_ver = preg_match( '/Version:\s*([0-9\.]+)/', file_get_contents( AB
 $child_style_ver  = preg_match( '/Version:\s*([0-9\.]+)/', file_get_contents( ABSPATH . 'NTN_Journal_Theme_Reloaded/ntn-journal-reloaded/style.css' ), $m2 ) ? $m2[1] : '';
 $core_plugin_ver  = preg_match( '/Version:\s*([0-9\.]+)/', file_get_contents( ABSPATH . 'NTN_Journal_Core_Plugin/ntn-journal-core/ntn-journal-core.php' ), $m3 ) ? $m3[1] : '';
 $core_const_ver   = preg_match( '/define\(\s*[\'"]NTN_JOURNAL_CORE_VERSION[\'"]\s*,\s*[\'"]([0-9\.]+)[\'"]\s*\)/', file_get_contents( ABSPATH . 'NTN_Journal_Core_Plugin/ntn-journal-core/ntn-journal-core.php' ), $m4 ) ? $m4[1] : '';
-assert_test( $parent_style_ver === '4.36.0' && $child_style_ver === '4.36.0' && $core_plugin_ver === '4.36.0' && $core_const_ver === '4.36.0', '29.1: All 4 version headers are synchronized to 4.36.0' );
+assert_test( $parent_style_ver === '4.36.1' && $child_style_ver === '4.36.1' && $core_plugin_ver === '4.36.1' && $core_const_ver === '4.36.1', '29.1: All 4 version headers are synchronized to 4.36.1' );
 
 // 29.2: single.php sequence is Google Feed -> Social CTA -> Bottom Related Posts
 $single_php = file_get_contents( ABSPATH . 'NTN_Journal_Theme_Reloaded/ntn-journal/single.php' );
@@ -3273,7 +3273,7 @@ $dp_ajax = file_get_contents( ABSPATH . 'NTN_Journal_Core_Plugin/ntn-journal-cor
 $dp_hand = file_get_contents( ABSPATH . 'NTN_Journal_Core_Plugin/ntn-journal-core/inc/admin/igdb-ajax-handlers.php' );
 assert_test(
 	substr_count( $dp_ajax . $dp_hand, 'release_dates.date, release_dates.human' ) === 2 &&
-	substr_count( $dp_ajax, "'_ntn_game_release_precision'" ) === 2 && substr_count( $dp_hand, "'_ntn_game_release_precision'" ) === 6,
+	substr_count( $dp_ajax, "'_ntn_game_release_precision'" ) === 2 && substr_count( $dp_hand, "'_ntn_game_release_precision'" ) >= 6,
 	'51.2: IGDB sync requests per-platform dates, stores the precision on tag and game, and clears it on unlink'
 );
 
@@ -7253,13 +7253,15 @@ assert_test(
 	'110.2: the scan results can be hidden and shown again (button with aria-expanded/aria-controls), the open/closed state is remembered in localStorage inside try/catch, valid JavaScript (' . $sc_node . ')'
 );
 
-// 110.3: il nuovo gestore (solo admin) controlla nonce e permessi, interroga IGDB a blocchi di 500 solo per id, updated_at, checksum
+// 110.3: il gestore (solo admin) controlla nonce e permessi, interroga IGDB a blocchi sui campi reali del tema (v4.36.1)
 assert_test(
 	false !== strpos( $sc_flat, "add_action( 'wp_ajax_ntn_core_igdb_changed_tags', 'ntn_core_ajax_igdb_changed_tags' )" ) &&
 	1 === preg_match( "/function ntn_core_ajax_igdb_changed_tags\( ?\) \{ check_ajax_referer\( 'ntn_batch_scan_igdb_nonce', '_ajax_nonce' \); if \( ! current_user_can\( 'manage_options' \) \)/", $sc_flat ) &&
-	false !== strpos( $sc_flat, 'array_chunk( array_keys( $by_game ), 500 )' ) && false !== strpos( $sc_flat, "'fields id, updated_at, checksum; where id = ('" ) &&
+	false !== strpos( $sc_flat, 'array_chunk( array_keys( $by_game ), 200 )' ) &&
+	false !== strpos( $sc_flat, 'ntn_core_igdb_sync_fields( )' ) &&
+	false !== strpos( $sc_flat, 'ntn_core_igdb_diff_tag_fields(' ) &&
 	false === strpos( $sc_flat, 'wp_ajax_nopriv_ntn_core_igdb_changed_tags' ),
-	'110.3: ntn_core_igdb_changed_tags (admin only) checks nonce and manage_options and asks IGDB only for id, updated_at, checksum, 500 games per request'
+	'110.3: ntn_core_igdb_changed_tags (admin only) checks nonce and manage_options and compares real theme fields in chunks of 200 games per request'
 );
 
 // 110.4: la risincronizzazione del singolo tag salva l'impronta, il reset la cancella, il JS riusa la stessa azione
@@ -7677,6 +7679,104 @@ assert_test(
 	false !== strpos( $v436_seo_src, 'Includi tutti i giochi nei tag' ) &&
 	false !== strpos( $v436_seo_src, 'Non segnalare nessun gioco' ),
 	'115.4: Editor meta box uses clear Italian labels and options ("Scheda gioco per Google")'
+);
+
+// --- TEST SUITE 116: Aggiornamento selettivo IGDB reale, bollino "Nuovo" allineato e sync completo franchise/tassonomie v4.36.1 ---
+echo "\n--- 116. AGGIORNAMENTO SELETTIVO IGDB REALE, BOLLINO NUOVO E SYNC COMPLETO V4.36.1 ---\n";
+require_once ABSPATH . 'NTN_Journal_Core_Plugin/ntn-journal-core/inc/admin/igdb-ajax-handlers.php';
+
+// 116.1: nessun falso positivo se cambiano solo updated_at/checksum, ordine liste o formato URL copertina
+$v4361_tag_id = 9601;
+$mock_termmeta[ $v4361_tag_id ] = array(
+	'_ntn_igdb_game_id'           => '52189',
+	'_ntn_game_title'             => 'Grand Theft Auto VI',
+	'_ntn_game_cover'             => '//images.igdb.com/igdb/image/upload/t_thumb/co9abc.jpg',
+	'_ntn_game_release'           => '2026-11-19',
+	'_ntn_game_release_precision' => 'day',
+	'_ntn_game_developer'         => 'Rockstar North, Rockstar Games',
+	'_ntn_game_publisher'         => 'Rockstar Games',
+	'_ntn_game_platforms'         => 'PlayStation 5, Xbox Series X|S',
+	'_ntn_game_genres'            => 'Action, Adventure',
+	'_ntn_game_engine'            => 'RAGE',
+	'_ntn_game_franchise'         => 'Grand Theft Auto',
+	'_ntn_game_video'             => 'QdBZY2fkU-0',
+	'_ntn_game_screenshots'       => 'sc1,sc2',
+	'_ntn_game_url'               => 'https://www.igdb.com/games/grand-theft-auto-vi',
+);
+$v4361_release_ts = strtotime( '2026-11-19' );
+$v4361_same_game  = array(
+	'id'                 => 52189,
+	'updated_at'         => time(),
+	'checksum'           => 'new-random-uuid-changed-by-hype',
+	'name'               => 'Grand Theft Auto VI',
+	'url'                => 'https://www.igdb.com/games/grand-theft-auto-vi',
+	'cover'              => array( 'url' => '//images.igdb.com/igdb/image/upload/t_cover_big/co9abc.jpg' ),
+	'first_release_date' => $v4361_release_ts,
+	'release_dates'      => array( array( 'date' => $v4361_release_ts, 'human' => 'Nov 19, 2026' ) ),
+	'involved_companies' => array(
+		array( 'developer' => true, 'publisher' => true, 'company' => array( 'name' => 'Rockstar Games' ) ),
+		array( 'developer' => true, 'publisher' => false, 'company' => array( 'name' => 'Rockstar North' ) ),
+	),
+	'platforms'          => array( array( 'name' => 'Xbox Series X|S' ), array( 'name' => 'PlayStation 5' ) ),
+	'genres'             => array( array( 'name' => 'Adventure' ), array( 'name' => 'Action' ) ),
+	'game_engines'       => array( array( 'name' => 'RAGE' ) ),
+	'franchises'         => array( array( 'name' => 'Grand Theft Auto' ) ),
+	'videos'             => array( array( 'video_id' => 'QdBZY2fkU-0' ) ),
+	'screenshots'        => array( array( 'image_id' => 'sc1' ), array( 'image_id' => 'sc2' ) ),
+);
+assert_test(
+	array() === ntn_core_igdb_diff_tag_fields( $v4361_tag_id, $v4361_same_game ),
+	'116.1: ntn_core_igdb_diff_tag_fields returns empty when updated_at/checksum change or list order/cover size format differs with identical theme data'
+);
+
+// 116.2: rileva correttamente le modifiche reali sui campi catturati dal tema (copertina, uscita, piattaforme, franchise)
+$v4361_changed_game                       = $v4361_same_game;
+$v4361_changed_game['cover']              = array( 'url' => '//images.igdb.com/igdb/image/upload/t_thumb/coNEW99.jpg' );
+$v4361_changed_game['platforms'][]        = array( 'name' => 'PC (Microsoft Windows)' );
+$v4361_changed_game['collections']        = array( array( 'name' => 'GTA Main Series' ) );
+$v4361_diff                               = ntn_core_igdb_diff_tag_fields( $v4361_tag_id, $v4361_changed_game );
+assert_test(
+	isset( $v4361_diff['_ntn_game_cover'] ) && 'Copertina' === $v4361_diff['_ntn_game_cover'] &&
+	isset( $v4361_diff['_ntn_game_platforms'] ) && 'Piattaforme' === $v4361_diff['_ntn_game_platforms'] &&
+	isset( $v4361_diff['_ntn_game_franchise'] ) && 'Franchise' === $v4361_diff['_ntn_game_franchise'] &&
+	3 === count( $v4361_diff ),
+	'116.2: ntn_core_igdb_diff_tag_fields flags only real theme field changes (cover, platforms, franchise) with readable Italian labels'
+);
+
+// 116.3: estrazione payload unisce franchises + collections senza doppioni e normalizza copertina a https/t_1080p
+$v4361_payload = ntn_core_igdb_extract_term_payload( $v4361_changed_game );
+assert_test(
+	'https://images.igdb.com/igdb/image/upload/t_1080p/coNEW99.jpg' === $v4361_payload['_ntn_game_cover'] &&
+	'Grand Theft Auto, GTA Main Series' === $v4361_payload['_ntn_game_franchise'] &&
+	'2026-11-19' === $v4361_payload['_ntn_game_release'] &&
+	'day' === $v4361_payload['_ntn_game_release_precision'],
+	'116.3: ntn_core_igdb_extract_term_payload normalizes cover to https/t_1080p and combines franchises and collections cleanly'
+);
+
+// 116.4: sync singolo chiede franchises/collections, salva _ntn_game_franchise su tag e CPT e sincronizza tutte e 5 le tassonomie
+$v4361_hand_src = ntn_t_read( ABSPATH . 'NTN_Journal_Core_Plugin/ntn-journal-core/inc/admin/igdb-ajax-handlers.php' );
+assert_test(
+	false !== strpos( ntn_core_igdb_sync_fields(), 'franchises.name, collections.name' ) &&
+	false !== strpos( $v4361_hand_src, 'ntn_core_igdb_sync_videogioco_taxonomies( $post_id, $payload );' ) &&
+	false !== strpos( $v4361_hand_src, "'game_year'" ) &&
+	false !== strpos( $v4361_hand_src, "'game_engine'" ) &&
+	false !== strpos( $v4361_hand_src, "'game_franchise'" ) &&
+	false !== strpos( $v4361_hand_src, "'game_developer'" ) &&
+	false !== strpos( $v4361_hand_src, "'game_publisher'" ),
+	'116.4: single-tag sync fetches franchises/collections and updates all 5 videogioco taxonomies (year, engine, franchise, developer, publisher)'
+);
+
+// 116.5: tabella "Visualizza Tag Collegati" e pulsante selettivo condividono lo stesso endpoint reale (ntn_core_igdb_changed_tags)
+$v4361_js_src  = ntn_t_read( ABSPATH . 'NTN_Journal_Core_Plugin/ntn-journal-core/assets/js/admin-igdb-scanner.js' );
+$v4361_js_node = trim( (string) shell_exec( 'node --check ' . escapeshellarg( ABSPATH . 'NTN_Journal_Core_Plugin/ntn-journal-core/assets/js/admin-igdb-scanner.js' ) . ' 2>&1 && echo OK' ) );
+assert_test(
+	false !== strpos( $v4361_js_src, "data.append('action', 'ntn_core_igdb_changed_tags');" ) &&
+	false === strpos( $v4361_js_src, "data.append('action', 'ntn_check_igdb_updates');" ) &&
+	false !== strpos( $v4361_js_src, 'btnByTagId[String(item.tag_id)]' ) &&
+	false !== strpos( $v4361_js_src, "badge.className = 'ntn-igdb-new-badge'" ) &&
+	false !== strpos( $v4361_js_src, "Modifiche su IGDB: " ) &&
+	'OK' === $v4361_js_node,
+	'116.5: admin-igdb-scanner.js aligns table "Nuovo" badge and selective update button on ntn_core_igdb_changed_tags with per-tag matching and valid JS'
 );
 
 echo "\n=======================================================================\n";

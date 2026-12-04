@@ -414,6 +414,8 @@
 					.then(res => {
 						if (res.success) {
 							btn.innerText = 'Aggiornato';
+							const badge = btn.parentNode && btn.parentNode.querySelector('.ntn-igdb-new-badge');
+							if (badge) { badge.remove(); }
 						} else {
 							alert("Errore: " + (res.data || 'Sconosciuto'));
 							btn.disabled = false;
@@ -428,7 +430,7 @@
 				}
 			});
 			
-			// Show buttons when table is loaded and do Live Check
+			// Show buttons when table is loaded and do Live Check (v4.36.1: usa lo stesso controllo reale del pulsante selettivo)
 			const loadTagsBtnObs = new MutationObserver(function(mutations) {
 				const wrapper = document.getElementById('ntn-tag-connections-table-wrapper');
 				if (wrapper.innerHTML.trim() !== '' && !wrapper.hasAttribute('data-live-checked')) {
@@ -436,46 +438,43 @@
 					document.getElementById('ntn-update-all-tags').style.display = 'inline-block';
 					document.getElementById('ntn-unlink-all-tags').style.display = 'inline-block';
 					
-					// Live Check
+					// Live Check reale sui soli campi catturati dal tema
 					const updateBtns = wrapper.querySelectorAll('.ntn-update-tag-igdb');
-					let igdbIds = [];
-					let btnMap = {};
+					let btnByTagId = {};
 					updateBtns.forEach(b => {
-						const igdbId = b.getAttribute('data-igdb-id');
-						if (igdbId) {
-							igdbIds.push(igdbId);
-							btnMap[igdbId] = b;
+						const tagId = b.getAttribute('data-id');
+						if (tagId) {
+							btnByTagId[String(tagId)] = b;
 						}
 					});
 					
-					if (igdbIds.length > 0) {
+					if (Object.keys(btnByTagId).length > 0) {
 						const data = new URLSearchParams();
-						data.append('action', 'ntn_check_igdb_updates');
+						data.append('action', 'ntn_core_igdb_changed_tags');
 						data.append('_ajax_nonce', ntnIgdbScanner.batchNonce);
-						igdbIds.forEach(id => data.append('igdb_ids[]', id));
 						
 						fetch(ajaxurl, { method: 'POST', body: data })
 						.then(r => r.json())
 						.then(res => {
-							if (res.success) {
-								const updates = res.data;
-								Object.keys(updates).forEach(id => {
-									const btn = btnMap[id];
-									const lastSync = parseInt(btn.getAttribute('data-last-sync') || '0', 10);
-									const igdbUpdated = parseInt(updates[id] || '0', 10);
-									
-									if (igdbUpdated > lastSync || lastSync === 0) {
-										// Show badge
-										let badge = document.createElement('span');
-										badge.textContent = '■ Nuovo';
-										badge.style.color = 'var(--nadm-accent)';
-										badge.style.fontFamily = 'var(--nadm-mono)';
-										badge.style.fontSize = '10px';
-										badge.style.textTransform = 'uppercase';
-										badge.style.fontWeight = 'bold';
-										badge.style.marginLeft = '5px';
-										btn.parentNode.insertBefore(badge, btn.nextSibling);
+							if (res.success && res.data && Array.isArray(res.data.changed)) {
+								res.data.changed.forEach(item => {
+									const btn = btnByTagId[String(item.tag_id)];
+									if (!btn || !btn.parentNode) { return; }
+									if (btn.parentNode.querySelector('.ntn-igdb-new-badge')) { return; }
+									let badge = document.createElement('span');
+									badge.className = 'ntn-igdb-new-badge';
+									badge.textContent = '■ Nuovo';
+									if (Array.isArray(item.fields) && item.fields.length > 0) {
+										badge.title = 'Modifiche su IGDB: ' + item.fields.join(', ');
 									}
+									badge.style.color = 'var(--nadm-accent)';
+									badge.style.fontFamily = 'var(--nadm-mono)';
+									badge.style.fontSize = '10px';
+									badge.style.textTransform = 'uppercase';
+									badge.style.fontWeight = 'bold';
+									badge.style.marginLeft = '5px';
+									badge.style.cursor = 'help';
+									btn.parentNode.insertBefore(badge, btn.nextSibling);
 								});
 							}
 						}).catch(err => console.log('Errore live check IGDB', err));
@@ -689,11 +688,11 @@
 				const notFound = parseInt(res.data.not_found || 0, 10);
 				const notFoundText = notFound > 0 ? ' (' + notFound + ' non più presenti su IGDB, saltati)' : '';
 				if (changed.length === 0) {
-					setStatus('Nessuna modifica: ' + res.data.checked + ' tag controllati, tutti aggiornati' + notFoundText + '.', false);
+					setStatus('Nessuna modifica nei dati del sito: ' + res.data.checked + ' tag controllati, tutti aggiornati' + notFoundText + '.', false);
 					updateChangedBtn.disabled = false;
 					return;
 				}
-				if (!confirm(changed.length + ' tag hanno dati cambiati su IGDB. Risincronizzarli ora?')) {
+				if (!confirm(changed.length + ' tag hanno dati cambiati su IGDB (titolo, copertina, uscita, piattaforme, sviluppatori, franchise o media). Risincronizzarli ora?')) {
 					setStatus(changed.length + ' tag da aggiornare, operazione annullata.', false);
 					updateChangedBtn.disabled = false;
 					return;
@@ -701,6 +700,7 @@
 
 				let ok = 0;
 				const failed = [];
+				const tagTableWrapper = document.getElementById('ntn-tag-connections-table-wrapper');
 				for (let i = 0; i < changed.length; i++) {
 					const item = changed[i];
 					setStatus('Aggiornamento ' + (i + 1) + '/' + changed.length + ': ' + item.name, false);
@@ -711,7 +711,20 @@
 							tag_id: item.tag_id,
 							igdb_id: item.igdb_id
 						});
-						if (r && r.success) { ok++; } else { failed.push(item.name); }
+						if (r && r.success) {
+							ok++;
+							if (tagTableWrapper) {
+								const rowBtn = tagTableWrapper.querySelector('.ntn-update-tag-igdb[data-id="' + String(item.tag_id) + '"]');
+								if (rowBtn) {
+									rowBtn.disabled = true;
+									rowBtn.innerText = 'Aggiornato';
+									const rowBadge = rowBtn.parentNode && rowBtn.parentNode.querySelector('.ntn-igdb-new-badge');
+									if (rowBadge) { rowBadge.remove(); }
+								}
+							}
+						} else {
+							failed.push(item.name);
+						}
 					} catch (err) {
 						failed.push(item.name);
 					}
