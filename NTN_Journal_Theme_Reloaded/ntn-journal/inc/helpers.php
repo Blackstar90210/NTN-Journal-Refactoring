@@ -151,8 +151,9 @@ function ntn_link_companies_to_tags( $companies_string ) {
 
 /**
  * CSS Class per i badge del motore grafico.
+ * v4.36.2: colori e misure stanno in .ntn-engine (build/input.css) e seguono il tema chiaro e scuro.
  */
-define( 'NTN_ENGINE_BADGE_CSS', 'font-mono text-[9px] text-zinc-300 border border-zinc-700 px-2 py-1 leading-none inline-flex items-center justify-center uppercase hover:border-red-500 hover:text-white transition-colors' );
+define( 'NTN_ENGINE_BADGE_CSS', 'transition-colors' );
 
 /**
  * Trasforma una stringa di motori grafici (es. "Unity, Unreal Engine 5") in badge cliccabili collegati all'archivio della tassonomia game_engine.

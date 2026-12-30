@@ -15,7 +15,7 @@
 
 **Un tema WordPress per chi scrive di videogiochi, in stile Nothing OS.** Nero, bianco e rosso, matrice di punti, linee da 1 pixel, angoli vivi, tema chiaro e scuro. Un plugin lo accompagna e gestisce giochi, recensioni e SEO.
 
-**Versione 4.36.1** · WordPress 6.0+ · PHP 8.0+ · Licenza GPL-2.0-or-later
+**Versione 4.36.2** · WordPress 6.0+ · PHP 8.0+ · Licenza GPL-2.0-or-later
 
 > Il progetto **non è affiliato** a Nothing, IGDB, Twitch, Google o Groq.
 
@@ -156,7 +156,7 @@ Copyright (C) 2026 Luca Maiolini. **GPL 2.0 o successiva** ([testo](https://www.
 
 **A WordPress theme for people who write about video games, in Nothing OS style.** Black, white and red, dot matrix, 1 px lines, sharp corners, light and dark mode. A companion plugin handles games, reviews and SEO.
 
-**Version 4.36.1** · WordPress 6.0+ · PHP 8.0+ · GPL-2.0-or-later
+**Version 4.36.2** · WordPress 6.0+ · PHP 8.0+ · GPL-2.0-or-later
 
 > This project is **not affiliated** with Nothing, IGDB, Twitch, Google or Groq.
 
